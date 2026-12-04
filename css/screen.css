@@ -137,10 +137,9 @@ body {
   width: 64px;
   height: auto;
   max-height: max(0px, calc((100dvh - min(100vw, (100dvh - 180px) * 4 / 5) * 5 / 4) / 2 - 68px - 12px - 8px - env(safe-area-inset-bottom, 0px)));
-  aspect-ratio: 480 / 365;
+  aspect-ratio: 360 / 247;
   object-fit: contain;
-  border-radius: 6px;
-  background: #fff;
+  background: transparent;
   pointer-events: none;
   z-index: 2;
 }
