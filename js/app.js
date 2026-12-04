@@ -8,8 +8,8 @@
   var again = document.getElementById("again");
   var ctx = canvas.getContext("2d");
   var bins = [];
-  var sprite = new Image();
   var fullCache = Object.create(null);
+  var thumbCache = Object.create(null);
   var drag = null;
   var shown = null;
 
@@ -27,8 +27,6 @@
   function fileOf(photo) {
     return photo.file || photo.id;
   }
-
-  if (photos.length && photos.length <= 400) sprite.src = "thumbs/sheet.jpg";
 
   function size() {
     var dpr = window.devicePixelRatio || 1;
@@ -174,19 +172,29 @@
       ranked.push(placed);
     }
     ranked.sort(function (a, b) { return a.score - b.score; });
-    if (ranked[0]) prefetch(ranked[0].photo);
-    for (var j = 1; j < ranked.length && j < 3; j++) {
-      var thumb = new Image();
-      thumb.src = "thumbs/" + fileOf(ranked[j].photo) + ".jpg";
+    // Only the current best match: larger thumbs make runner-up fetches costly on a slow link.
+    if (ranked[0]) {
+      prefetchThumb(ranked[0].photo);
+      prefetch(ranked[0].photo);
     }
   }
 
-  function prefetch(photo) {
-    if (!photo || fullCache[photo.id]) return fullCache[photo.id];
+  function cacheImage(cache, folder, photo) {
+    if (!photo) return null;
+    var key = fileOf(photo);
+    if (cache[key]) return cache[key];
     var img = new Image();
-    img.src = "photos/" + fileOf(photo) + ".jpg";
-    fullCache[photo.id] = img;
+    img.src = folder + key + ".jpg";
+    cache[key] = img;
     return img;
+  }
+
+  function prefetch(photo) {
+    return cacheImage(fullCache, "photos/", photo);
+  }
+
+  function prefetchThumb(photo) {
+    return cacheImage(thumbCache, "thumbs/", photo);
   }
 
   function paintPhoto(view, match, image) {
@@ -196,12 +204,7 @@
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
     ctx.setTransform(match.s * view.dpr, 0, 0, match.s * view.dpr, match.Tx * view.dpr, match.Ty * view.dpr);
-    if (image === sprite) {
-      var p = match.photo;
-      ctx.drawImage(sprite, p.sx, p.sy, p.sw, p.sh, 0, 0, p.w, p.h);
-    } else {
-      ctx.drawImage(image, 0, 0, match.photo.w, match.photo.h);
-    }
+    ctx.drawImage(image, 0, 0, match.photo.w, match.photo.h);
     var color = match.photo.dark ? "rgba(17,17,17,0.8)" : "rgba(255,255,255,0.84)";
     strokeLine(view, shown.S, shown.E, color, 2);
   }
@@ -215,18 +218,14 @@
     again.disabled = false;
     again.classList.add("ready");
     var full = prefetch(match.photo);
-    var thumb = new Image();
-    thumb.src = "thumbs/" + fileOf(match.photo) + ".jpg";
+    var thumb = prefetchThumb(match.photo);
     function paintThumb() {
       if (!shown || shown.match.photo.id !== match.photo.id) return;
       if (full.complete && full.naturalWidth) return;
       paintPhoto(size(), match, thumb);
       performance.mark("thumb-painted");
     }
-    if (sprite.complete && sprite.naturalWidth && match.photo.sw) {
-      paintPhoto(view, match, sprite);
-      performance.mark("thumb-painted");
-    } else if (thumb.complete && thumb.naturalWidth) {
+    if (thumb.complete && thumb.naturalWidth) {
       paintThumb();
     } else {
       clear(view);
@@ -323,8 +322,16 @@
   window.addEventListener("resize", function () {
     var view = size();
     placePrompt();
-    if (shown) paintPhoto(view, shown.match, fullCache[shown.match.photo.id] && fullCache[shown.match.photo.id].complete ? fullCache[shown.match.photo.id] : sprite);
-    else clear(view);
+    if (shown) {
+      var key = fileOf(shown.match.photo);
+      var full = fullCache[key];
+      var thumb = thumbCache[key];
+      var img = (full && full.complete && full.naturalWidth) ? full
+        : (thumb && thumb.complete && thumb.naturalWidth) ? thumb
+        : null;
+      if (img) paintPhoto(view, shown.match, img);
+      else clear(view);
+    } else clear(view);
   });
 
   placePrompt();
