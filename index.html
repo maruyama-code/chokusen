@@ -1,16 +1,19 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ja">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex">
-  <title>Draw a line.</title>
+  <title>直線を引け</title>
   <link rel="stylesheet" href="css/screen.css">
 </head>
 <body>
   <main id="app">
-    <p id="prompt">Draw a line inside<br>the frame.</p>
     <div id="stage">
+      <div id="lead">
+        <h1 id="title">直線を引け</h1>
+        <p id="prompt">Draw a line</p>
+      </div>
       <canvas id="ink"></canvas>
     </div>
     <button id="again" type="button" disabled></button>

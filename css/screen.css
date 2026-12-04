@@ -15,6 +15,14 @@
 }
 
 @font-face {
+  font-family: "Noto Sans JP Heading";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../fonts/noto-sans-jp-title-500.woff2") format("woff2");
+}
+
+@font-face {
   font-family: Inter;
   font-style: normal;
   font-weight: 500;
@@ -68,16 +76,32 @@ body {
   height: 100%;
 }
 
-#prompt {
+#lead {
   position: absolute;
-  left: 24px;
+  left: 0;
+  bottom: calc(100% + 16px);
   margin: 0;
+  pointer-events: none;
+}
+
+#title {
+  margin: 0 0 8px;
   color: #fff;
-  font-family: Inter, "Noto Sans JP", sans-serif;
+  font-family: "Noto Sans JP Heading", "Noto Sans JP", sans-serif;
   font-size: 22px;
   font-weight: 500;
   line-height: 1.25;
-  pointer-events: none;
+  letter-spacing: 0;
+}
+
+#prompt {
+  margin: 0;
+  color: #fff;
+  font-family: Inter, sans-serif;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0;
 }
 
 #app.drawing #prompt,
