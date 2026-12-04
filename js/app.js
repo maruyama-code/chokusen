@@ -24,6 +24,10 @@
 
   // The full contact sheet is only worth fetching while the library is small.
   // Larger libraries load a thumb for the chosen photograph, then the file itself.
+  function fileOf(photo) {
+    return photo.file || photo.id;
+  }
+
   if (photos.length && photos.length <= 400) sprite.src = "thumbs/sheet.jpg";
 
   function size() {
@@ -37,8 +41,14 @@
 
   function clear(view) {
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-    ctx.fillStyle = "#fff";
+    ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, view.w, view.h);
+  }
+
+  function placePrompt() {
+    var host = app.getBoundingClientRect();
+    var r = stage.getBoundingClientRect();
+    prompt.style.top = Math.max(8, r.top - host.top - prompt.offsetHeight - 18) + "px";
   }
 
   function strokeLine(view, a, b, color, width) {
@@ -54,7 +64,7 @@
   }
 
   function fingerLine(view, a, b) {
-    strokeLine(view, a, b, "#000", 2.25);
+    strokeLine(view, a, b, "#fff", 2.25);
     ctx.beginPath();
     ctx.arc(a.x, a.y, 3.5, 0, Math.PI * 2);
     ctx.fill();
@@ -65,7 +75,10 @@
 
   function point(event) {
     var r = stage.getBoundingClientRect();
-    return { x: event.clientX - r.left, y: event.clientY - r.top };
+    var x = event.clientX - r.left;
+    var y = event.clientY - r.top;
+    if (x < 0 || y < 0 || x > r.width || y > r.height) return null;
+    return { x: x, y: y };
   }
 
   function angDiff(a, b) {
@@ -111,9 +124,14 @@
       Math.max(0, y1 - photo.h) * s
     );
     var err = angDiff(photo.angle, (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 180);
-    // Past 1.5x the photograph is being enlarged, which reads as blur.
-    var over = Math.max(0, s - 1.5);
-    return { s: s, Tx: Tx, Ty: Ty, frac: frac, miss: miss, err: err, over: over, score: err + miss * 0.25 + over * 40 };
+    // Past 1.2x the crop reads as zoomed in.
+    var over = Math.max(0, s - 1.2);
+    var score = err * 16 + miss * 0.35 + over * 50;
+    return { s: s, Tx: Tx, Ty: Ty, frac: frac, miss: miss, err: err, over: over, score: score };
+  }
+
+  function isExact(placed) {
+    return placed.err <= 0.5 && placed.miss <= 1 && placed.over === 0;
   }
 
   function binOf(angle) {
@@ -142,8 +160,9 @@
 
   function best(S, E, w, h) {
     var near = bestIn(poolFor(S, E), S, E, w, h);
-    if (near && near.err <= 1.2 && near.miss <= 8 && near.over === 0) return near;
-    return bestIn(photos, S, E, w, h) || near;
+    if (near && isExact(near)) return near;
+    var all = bestIn(photos, S, E, w, h);
+    return all || near;
   }
 
   function prefetchGroup(S, E, w, h) {
@@ -158,14 +177,14 @@
     if (ranked[0]) prefetch(ranked[0].photo);
     for (var j = 1; j < ranked.length && j < 3; j++) {
       var thumb = new Image();
-      thumb.src = "thumbs/" + ranked[j].photo.id + ".jpg";
+      thumb.src = "thumbs/" + fileOf(ranked[j].photo) + ".jpg";
     }
   }
 
   function prefetch(photo) {
     if (!photo || fullCache[photo.id]) return fullCache[photo.id];
     var img = new Image();
-    img.src = "photos/" + photo.id + ".jpg";
+    img.src = "photos/" + fileOf(photo) + ".jpg";
     fullCache[photo.id] = img;
     return img;
   }
@@ -197,7 +216,7 @@
     again.classList.add("ready");
     var full = prefetch(match.photo);
     var thumb = new Image();
-    thumb.src = "thumbs/" + match.photo.id + ".jpg";
+    thumb.src = "thumbs/" + fileOf(match.photo) + ".jpg";
     function paintThumb() {
       if (!shown || shown.match.photo.id !== match.photo.id) return;
       if (full.complete && full.naturalWidth) return;
@@ -227,18 +246,22 @@
 
   function begin(event) {
     if (shown || !photos.length) return;
+    var origin = point(event);
+    if (!origin) return;
     if (event.pointerId != null) {
       pointerSeen = true;
       try { stage.setPointerCapture(event.pointerId); } catch (err) {}
     }
-    drag = { a: point(event), b: point(event) };
+    drag = { a: origin, b: origin };
     app.classList.add("drawing");
     clear(size());
   }
 
   function move(event) {
     if (!drag) return;
-    drag.b = point(event);
+    var next = point(event);
+    if (!next) return;
+    drag.b = next;
     var view = size();
     clear(view);
     if (Math.hypot(drag.b.x - drag.a.x, drag.b.y - drag.a.y) > 8) {
@@ -249,7 +272,8 @@
 
   function finish(event) {
     if (!drag) return;
-    drag.b = point(event);
+    var end = point(event);
+    if (end) drag.b = end;
     var a = drag.a;
     var b = drag.b;
     drag = null;
@@ -298,10 +322,12 @@
 
   window.addEventListener("resize", function () {
     var view = size();
+    placePrompt();
     if (shown) paintPhoto(view, shown.match, fullCache[shown.match.photo.id] && fullCache[shown.match.photo.id].complete ? fullCache[shown.match.photo.id] : sprite);
     else clear(view);
   });
 
+  placePrompt();
   clear(size());
   window.__boot = "ok " + photos.length;
   } catch (err) {
