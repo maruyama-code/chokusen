@@ -1,0 +1,123 @@
+@font-face {
+  font-family: "Noto Sans JP";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/noto-sans-jp-400.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: "Noto Sans JP";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../fonts/noto-sans-jp-500.ttf") format("truetype");
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #fff;
+  color: #000;
+  font-family: "Noto Sans JP", sans-serif;
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  overflow: hidden;
+  touch-action: none;
+}
+
+#app {
+  position: relative;
+  height: 100dvh;
+  overflow: hidden;
+  background: #fff;
+}
+
+#stage {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: calc(68px + env(safe-area-inset-bottom));
+  touch-action: none;
+}
+
+#ink {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#prompt {
+  position: absolute;
+  left: 24px;
+  top: 16vh;
+  margin: 0;
+  font-size: 36px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+}
+
+#app.drawing #prompt,
+#app.result #prompt {
+  opacity: 0;
+}
+
+#again {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(68px + env(safe-area-inset-bottom));
+  padding: 0 16px env(safe-area-inset-bottom);
+  border: 0;
+  background: #fff;
+  color: transparent;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+}
+
+#again.ready {
+  background: #004097;
+  color: #fff;
+}
+
+body.credits-body {
+  overflow: auto;
+  touch-action: auto;
+  background: #fff;
+}
+
+.credits {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 32px 20px 64px;
+}
+
+.credits h1 {
+  margin: 0 0 12px;
+  font-size: 22px;
+  font-weight: 500;
+}
+
+.credits p,
+.credits li {
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.credits a {
+  color: #004097;
+}
