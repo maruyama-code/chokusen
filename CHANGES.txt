@@ -1,0 +1,27 @@
+直線を引け（maruyama-code/chokusen）v2: くまを「直線を引け」と同じ行の右端へ移動し、リンクにする
+
+元: 公開中のコミット ea534ff865cab5be59de922c5a9bccf31626de47
+変更ファイル: index.html, css/screen.css
+公開: していない
+
+index.html
+- img#logo を #app 直下（右下固定）から外し、#lead の中で <h1 id="title"> と一緒に <div id="title-row"> で包んだ（左がタイトル、右がくま）。
+- くまを <a id="logo-link" href="https://kosukuma.com/" target="_blank" rel="noopener" aria-label="株式会社こすくま ホームページ"> で包んだ。img の alt「株式会社こすくま」はそのまま。
+
+css/screen.css
+- #lead に right: 0 を追加し、白い枠と同じ横幅にした。
+- #title-row を flex（align-items: center / space-between）にして、くまをタイトルの上下中央に置いた。
+- タイトルの margin: 0 0 8px を margin: 0 にし、同じ 8px を #prompt の margin-top に移した。タイトルの下マージン 8px のせいで、flex の中央揃えが 4px ずれていたため。タイトル・Draw a line・枠の位置は元と同じ（390x844 / 375x667 / 430x932 / 320x568 / 768x1024 で確認）。
+- #logo の position: fixed、top/right、z-index、下側の余白に合わせた max-height を削除。
+- くまの幅は calc(22px * 360 / 232)（約34.1px、画像の高さ約23.4px）。黒背景で見えるくま本体の高さが約22px で、タイトルの文字の高さ約21px とほぼ同じ。
+- くまの右端は白い枠の右端と同じ位置（画面端から 12px ではなく、枠の右端に揃う）。
+- #logo-link に上下と左の padding と、それを打ち消すマイナス margin を付けて、見た目を動かさずにタップ範囲を約44x44px にした。右側には padding を付けていないので、右端は枠の右端のまま。
+- pointer-events: none は外し、リンクに pointer-events: auto を指定（親の #lead は pointer-events: none のまま）。タップ時の青いハイライトを消すため -webkit-tap-highlight-color: transparent を追加。
+
+確認（ヘッドレス Chrome、タッチ操作）
+- 390x844 DPR3 / 375x667 / 430x932、開始画面と結果画面のどちらも、くまはタイトルと同じ行で上下中央。結果画面でもタイトルは表示されたまま、くまも同じ位置。
+- 文字の上下端とくまの上下端の差は 1px 未満（くまの中心が約0.7px 上）。
+- くまの右端と枠の右端の差は約1px（画像の透明な縁の分）。
+- リンクのタップ範囲は約44x44px。枠の上端までは約38px 空いているので、枠の中の線描きには掛からない。
+- くま本体とリンクの余白部分をタップすると kosukuma.com が新しいタブで開き、線は始まらない。
+- 枠の右上の角から線を引くと、結果画面になり、リンクは開かない。

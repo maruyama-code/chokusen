@@ -79,13 +79,14 @@ body {
 #lead {
   position: absolute;
   left: 0;
+  right: 0;
   bottom: calc(100% + 16px);
   margin: 0;
   pointer-events: none;
 }
 
 #title {
-  margin: 0 0 8px;
+  margin: 0;
   color: #fff;
   font-family: "Noto Sans JP Heading", "Noto Sans JP", sans-serif;
   font-size: 22px;
@@ -95,7 +96,7 @@ body {
 }
 
 #prompt {
-  margin: 0;
+  margin: 8px 0 0;
   color: #fff;
   font-family: Inter, sans-serif;
   font-size: 16px;
@@ -130,18 +131,32 @@ body {
   color: #fff;
 }
 
+#title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+#logo-link {
+  --logo-w: calc(22px * 360 / 232);
+  flex: none;
+  display: block;
+  position: relative;
+  box-sizing: content-box;
+  width: var(--logo-w);
+  padding: calc((44px - var(--logo-w) * 247 / 360) / 2) 0 calc((44px - var(--logo-w) * 247 / 360) / 2) calc(44px - var(--logo-w));
+  margin: calc((var(--logo-w) * 247 / 360 - 44px) / 2) 0 calc((var(--logo-w) * 247 / 360 - 44px) / 2) calc(var(--logo-w) - 44px);
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
 #logo {
-  position: fixed;
-  right: calc(12px + env(safe-area-inset-right, 0px));
-  bottom: calc(68px + 12px + env(safe-area-inset-bottom, 0px));
-  width: 64px;
+  display: block;
+  width: 100%;
   height: auto;
-  max-height: max(0px, calc((100dvh - min(100vw, (100dvh - 180px) * 4 / 5) * 5 / 4) / 2 - 68px - 12px - 8px - env(safe-area-inset-bottom, 0px)));
   aspect-ratio: 360 / 247;
   object-fit: contain;
   background: transparent;
-  pointer-events: none;
-  z-index: 2;
 }
 
 body.credits-body {
