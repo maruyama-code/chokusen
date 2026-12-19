@@ -348,21 +348,181 @@
     return cacheImage(thumbCache, "thumbs/", photo);
   }
 
-  function paintPhoto(view, match, image) {
+  function paintPhoto(view, match, image, alpha) {
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, view.w, view.h);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
+    ctx.globalAlpha = alpha == null ? 1 : alpha;
     ctx.setTransform(match.s * view.dpr, 0, 0, match.s * view.dpr, match.Tx * view.dpr, match.Ty * view.dpr);
     ctx.drawImage(image, 0, 0, match.photo.file.w, match.photo.file.h);
+    ctx.globalAlpha = 1;
     var color = match.photo.dark ? "rgba(17,17,17,0.8)" : "rgba(255,255,255,0.84)";
     strokeLine(view, shown.S, shown.E, color, 2);
   }
 
+  // ---- NOW LOADING -------------------------------------------------------
+  // While the photograph for the drawn line is loading, the drawn line stays
+  // in the frame and a bright segment runs along it, with "NOW LOADING /
+  // 読み込み中" in a corner of the frame. Nothing is delayed on purpose:
+  // the indicator only appears if the wait lasts longer than SHOW_AFTER ms
+  // (no flicker on fast / cached loads), and the photograph fades in once
+  // the indicator has been visible for at least MIN_VISIBLE ms.
+  var loadEl = document.getElementById("loading");
+  var loadLabel = document.getElementById("loading-label");
+  var SHOW_AFTER = 140;
+  var MIN_VISIBLE = 420;
+  var FADE_MS = 380;
+  var loader = null;   // current loading state, or null
+  var loadSeq = 0;
+  var fade = null;     // current fade-in, or null
+  var fadeSeq = 0;
+  var shownImage = null;
+
+  function ready(img) {
+    return !!(img && img.complete && img.naturalWidth);
+  }
+
+  function placeLoadingLabel(S, E, view) {
+    // Put the label in the corner farthest from the drawn line.
+    var corners = { tl: 0, tr: view.w, bl: view.h, br: view.w + view.h };
+    function dist(cx, cy) {
+      var dx = E.x - S.x, dy = E.y - S.y, L2 = dx * dx + dy * dy || 1;
+      var t = Math.max(0, Math.min(1, ((cx - S.x) * dx + (cy - S.y) * dy) / L2));
+      return Math.hypot(cx - (S.x + t * dx), cy - (S.y + t * dy));
+    }
+    var names = ["bl", "br", "tl", "tr"], bestName = "bl", bestD = -1;
+    for (var i = 0; i < names.length; i++) {
+      var n = names[i];
+      var cx = n.charAt(1) === "l" ? 60 : view.w - 60;
+      var cy = n.charAt(0) === "b" ? view.h - 40 : 40;
+      var d = dist(cx, cy);
+      if (d > bestD + 1) { bestD = d; bestName = n; }
+    }
+    loadLabel.className = bestName.charAt(0) === "b" ? "bottom" : "top";
+    if (bestName.charAt(1) === "l") { loadLabel.style.left = "14px"; loadLabel.style.right = "auto"; }
+    else { loadLabel.style.right = "14px"; loadLabel.style.left = "auto"; }
+  }
+
+  function drawLoading(view, S, E, t) {
+    clear(view);
+    strokeLine(view, S, E, "rgba(255,255,255,0.55)", 2.25);
+    // A short bright segment travelling back and forth along the drawn line.
+    var len = Math.hypot(E.x - S.x, E.y - S.y) || 1;
+    var ux = (E.x - S.x) / len, uy = (E.y - S.y) / len;
+    var seg = Math.min(84, Math.max(28, len * 0.3));
+    seg = Math.min(seg, len);
+    var period = 2200;
+    var ph = (((t % period) + period) % period) / period;
+    var tri = ph < 0.5 ? ph * 2 : 2 - ph * 2;
+    var ease = tri * tri * (3 - 2 * tri);
+    var a0 = ease * (len - seg), a1 = a0 + seg;
+    var steps = 14;
+    ctx.save();
+    ctx.lineCap = "round";
+    for (var i = 0; i < steps; i++) {
+      var u0 = a0 + seg * i / steps, u1 = a0 + seg * (i + 1) / steps + 0.6;
+      var mid = (i + 0.5) / steps;
+      ctx.globalAlpha = Math.sin(Math.PI * mid);
+      strokeLine(view, { x: S.x + ux * u0, y: S.y + uy * u0 }, { x: S.x + ux * Math.min(u1, a1), y: S.y + uy * Math.min(u1, a1) }, "#fff", 3);
+    }
+    ctx.restore();
+    // The end dot pulses gently.
+    ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.arc(S.x, S.y, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(E.x, E.y, 7 + 1.5 * Math.sin(t / 260), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function startLoading(match, S, E) {
+    stopLoading();
+    var L = { id: ++loadSeq, match: match, S: S, E: E, t0: performance.now(), visibleAt: null, raf: 0, timer: 0 };
+    loader = L;
+    placeLoadingLabel(S, E, size());
+    L.timer = setTimeout(function () {
+      if (loader !== L || !shown || shown.match !== match) return;
+      L.visibleAt = performance.now();
+      loadEl.classList.add("on");
+      loadEl.setAttribute("aria-hidden", "false");
+      var loop = function (now) {
+        if (loader !== L) return;
+        drawLoading(size(), S, E, now - L.t0);
+        L.raf = requestAnimationFrame(loop);
+      };
+      L.raf = requestAnimationFrame(loop);
+    }, SHOW_AFTER);
+  }
+
+  function stopLoading() {
+    if (!loader) return;
+    clearTimeout(loader.timer);
+    cancelAnimationFrame(loader.raf);
+    loader = null;
+    loadEl.classList.remove("on");
+    loadEl.setAttribute("aria-hidden", "true");
+  }
+
+  function stopFade() {
+    if (!fade) return;
+    clearTimeout(fade.timer);
+    cancelAnimationFrame(fade.raf);
+    fade = null;
+  }
+
+  // Show an image for the current result. If it arrives while the NOW LOADING
+  // indicator is up, wait out MIN_VISIBLE and fade the photograph in.
+  function reveal(match, image) {
+    if (!shown || shown.match !== match) return;
+    shownImage = image;
+    if (fade && fade.match === match) { fade.image = image; return; }
+    var L = loader && loader.match === match ? loader : null;
+    if (!L || L.visibleAt == null) {
+      stopLoading();
+      paintPhoto(size(), match, image);
+      return;
+    }
+    var wait = Math.max(0, MIN_VISIBLE - (performance.now() - L.visibleAt));
+    var F = { id: ++fadeSeq, match: match, image: image, raf: 0, timer: 0 };
+    stopFade();
+    fade = F;
+    F.timer = setTimeout(function () {
+      if (fade !== F) return;
+      stopLoading();
+      var start = performance.now();
+      var step = function (now) {
+        if (fade !== F || !shown || shown.match !== match) return;
+        var k = Math.min(1, (now - start) / FADE_MS);
+        var e = 1 - Math.pow(1 - k, 3);
+        paintPhoto(size(), match, F.image, e);
+        if (k < 1) F.raf = requestAnimationFrame(step);
+        else fade = null;
+      };
+      F.raf = requestAnimationFrame(step);
+    }, wait);
+  }
+
+  function giveUp(match, S, E) {
+    // Both images failed: never leave the indicator on screen.
+    if (!shown || shown.match !== match) return;
+    stopLoading();
+    stopFade();
+    var view = size();
+    clear(view);
+    fingerLine(view, S, E);
+  }
+
+
   function show(match, S, E) {
     var view = size();
+    stopLoading();
+    stopFade();
     shown = { match: match, S: S, E: E };
+    shownImage = null;
     app.classList.add("result");
     app.classList.remove("drawing");
     again.textContent = "もう一本引く";
@@ -371,27 +531,45 @@
     var full = prefetch(match.photo);
     var thumb = prefetchThumb(match.photo);
     var thumbOk = match.s * match.photo.file.w / 640 <= THUMB_MAX_ZOOM;
+    var failed = { thumb: false, full: false };
     function paintThumb() {
       if (!shown || shown.match !== match) return;
       if (!thumbOk) return;
-      if (full.complete && full.naturalWidth) return;
-      paintPhoto(size(), match, thumb);
+      if (ready(full)) return;
+      if (shownImage === thumb) return;
+      reveal(match, thumb);
       performance.mark("thumb-painted");
-    }
-    if (thumbOk && thumb.complete && thumb.naturalWidth) {
-      paintThumb();
-    } else {
-      clear(view);
-      strokeLine(view, S, E, "rgba(255,255,255,0.6)", 2.25);
-      thumb.addEventListener("load", paintThumb, { once: true });
     }
     function paintFull() {
       if (!shown || shown.match !== match) return;
-      paintPhoto(size(), match, full);
+      reveal(match, full);
       performance.mark("full-painted");
     }
-    if (full.complete && full.naturalWidth) paintFull();
-    else full.addEventListener("load", paintFull, { once: true });
+    function onFail(which) {
+      return function () {
+        failed[which] = true;
+        if (!shown || shown.match !== match) return;
+        if (shownImage) return;
+        if (failed.full && (failed.thumb || !thumbOk)) giveUp(match, S, E);
+      };
+    }
+    if (ready(full)) {
+      paintFull();
+      return;
+    }
+    var thumbReady = thumbOk && ready(thumb);
+    if (thumbReady) paintThumb();
+    else {
+      clear(view);
+      strokeLine(view, S, E, "rgba(255,255,255,0.6)", 2.25);
+      startLoading(match, S, E);
+      if (thumbOk) {
+        thumb.addEventListener("load", paintThumb, { once: true });
+        thumb.addEventListener("error", onFail("thumb"), { once: true });
+      }
+    }
+    full.addEventListener("load", paintFull, { once: true });
+    full.addEventListener("error", onFail("full"), { once: true });
   }
 
   var pointerSeen = false;
@@ -463,7 +641,10 @@
   });
 
   again.addEventListener("click", function () {
+    stopLoading();
+    stopFade();
     shown = null;
+    shownImage = null;
     app.classList.remove("result");
     app.classList.remove("drawing");
     again.textContent = "";
@@ -483,8 +664,11 @@
       var img = (full && full.complete && full.naturalWidth) ? full
         : (thumbFits && thumb && thumb.complete && thumb.naturalWidth) ? thumb
         : null;
-      if (img) paintPhoto(view, shown.match, img);
-      else clear(view);
+      if (img) { shownImage = img; if (!(fade && fade.match === shown.match)) paintPhoto(view, shown.match, img); }
+      else if (loader && loader.match === shown.match) {
+        placeLoadingLabel(shown.S, shown.E, view);
+        if (loader.visibleAt == null) { clear(view); strokeLine(view, shown.S, shown.E, "rgba(255,255,255,0.6)", 2.25); }
+      } else clear(view);
     } else clear(view);
   });
 

@@ -186,3 +186,100 @@ body.credits-body {
 .credits a {
   color: #004097;
 }
+
+/* NOW LOADING (shown only while the photograph for the drawn line is loading) */
+#loading {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.14s linear, visibility 0s linear 0.14s;
+  z-index: 1;
+}
+
+#loading.on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.1s linear, visibility 0s;
+}
+
+#loading-label {
+  position: absolute;
+  left: 14px;
+  color: #fff;
+  text-shadow: 0 0 6px rgba(0,0,0,0.9), 0 0 2px rgba(0,0,0,0.9);
+}
+
+#loading-label.bottom {
+  bottom: 12px;
+}
+
+#loading-label.top {
+  top: 12px;
+}
+
+#loading-en {
+  margin: 0;
+  font-family: Inter, sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+}
+
+#loading-en .dots i {
+  font-style: normal;
+  display: inline-block;
+  opacity: 0.2;
+  animation: nl-dot 1.2s steps(1, end) infinite;
+}
+
+#loading-en .dots i:nth-child(2) { animation-delay: 0.3s; }
+#loading-en .dots i:nth-child(3) { animation-delay: 0.6s; }
+
+@keyframes nl-dot {
+  0%, 24% { opacity: 1; }
+  25%, 100% { opacity: 0.2; }
+}
+
+#loading-ja {
+  margin: 2px 0 0;
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: 0.08em;
+  color: rgba(255,255,255,0.78);
+}
+
+#loading-bar {
+  position: relative;
+  margin-top: 8px;
+  width: 96px;
+  height: 1px;
+  background: rgba(255,255,255,0.28);
+  overflow: hidden;
+}
+
+#loading-bar span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 36%;
+  height: 100%;
+  background: #fff;
+  animation: nl-bar 1.3s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes nl-bar {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(280%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #loading-en .dots i, #loading-bar span { animation: none; }
+  #loading-en .dots i { opacity: 1; }
+}
